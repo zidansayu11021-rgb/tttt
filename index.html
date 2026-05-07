@@ -1,0 +1,1732 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>RunVektor | Smart Jogging Tracker - GPS Auto Stop</title>
+    <!-- Leaflet CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,300;400;500;600;700;800&display=swap"
+        rel="stylesheet">
+    <!-- Three.js untuk 3D -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.128.0/build/three.module.js"
+            }
+        }
+    </script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background: #0B1120;
+            min-height: 100vh;
+            color: #FFFFFF;
+            overflow-x: hidden;
+        }
+
+        /* Splash Screen */
+        .splash-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(135deg, #0B1120 0%, #0F172A 100%);
+            z-index: 9999;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: opacity 0.8s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+        }
+
+        .splash-screen.fade-out {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .loading-container {
+            text-align: center;
+        }
+
+        .running-man {
+            width: 120px;
+            height: 120px;
+            margin: 0 auto 30px;
+            animation: bounce 0.6s ease-in-out infinite alternate;
+            position: relative;
+        }
+
+        @keyframes bounce {
+            0% {
+                transform: translateY(0px);
+            }
+
+            100% {
+                transform: translateY(-15px);
+            }
+        }
+
+        .runner-head {
+            width: 30px;
+            height: 30px;
+            background: linear-gradient(135deg, #FFD700, #FFA500);
+            border-radius: 50%;
+            position: absolute;
+            top: 0;
+            left: 45px;
+        }
+
+        .runner-body-part {
+            width: 40px;
+            height: 50px;
+            background: linear-gradient(135deg, #00ff88, #00b4d8);
+            border-radius: 20px;
+            position: absolute;
+            top: 28px;
+            left: 40px;
+        }
+
+        .runner-leg-left,
+        .runner-leg-right {
+            width: 12px;
+            height: 35px;
+            background: #1a5a38;
+            border-radius: 6px;
+            position: absolute;
+            top: 70px;
+        }
+
+        .runner-leg-left {
+            left: 42px;
+            animation: runLeft 0.4s infinite alternate;
+        }
+
+        .runner-leg-right {
+            left: 66px;
+            animation: runRight 0.4s infinite alternate;
+        }
+
+        @keyframes runLeft {
+            0% {
+                transform: rotate(-30deg);
+            }
+
+            100% {
+                transform: rotate(30deg);
+            }
+        }
+
+        @keyframes runRight {
+            0% {
+                transform: rotate(30deg);
+            }
+
+            100% {
+                transform: rotate(-30deg);
+            }
+        }
+
+        .runner-arm-left,
+        .runner-arm-right {
+            width: 10px;
+            height: 30px;
+            background: #1a5a38;
+            border-radius: 5px;
+            position: absolute;
+            top: 35px;
+        }
+
+        .runner-arm-left {
+            left: 32px;
+            animation: armSwingLeft 0.4s infinite alternate;
+        }
+
+        .runner-arm-right {
+            left: 78px;
+            animation: armSwingRight 0.4s infinite alternate;
+        }
+
+        @keyframes armSwingLeft {
+            0% {
+                transform: rotate(-20deg);
+            }
+
+            100% {
+                transform: rotate(20deg);
+            }
+        }
+
+        @keyframes armSwingRight {
+            0% {
+                transform: rotate(20deg);
+            }
+
+            100% {
+                transform: rotate(-20deg);
+            }
+        }
+
+        .loading-dots {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin: 30px 0 20px;
+        }
+
+        .dot {
+            width: 12px;
+            height: 12px;
+            background: #00ff88;
+            border-radius: 50%;
+            animation: dotPulse 1.4s infinite;
+        }
+
+        .dot:nth-child(2) {
+            animation-delay: 0.2s;
+        }
+
+        .dot:nth-child(3) {
+            animation-delay: 0.4s;
+        }
+
+        .dot:nth-child(4) {
+            animation-delay: 0.6s;
+        }
+
+        .dot:nth-child(5) {
+            animation-delay: 0.8s;
+        }
+
+        @keyframes dotPulse {
+
+            0%,
+            100% {
+                transform: scale(1);
+                opacity: 0.3;
+            }
+
+            50% {
+                transform: scale(1.5);
+                opacity: 1;
+                background: #00b4d8;
+            }
+        }
+
+        .spinner-ring {
+            width: 60px;
+            height: 60px;
+            margin: 20px auto;
+        }
+
+        .ring {
+            width: 100%;
+            height: 100%;
+            border: 3px solid rgba(0, 255, 136, 0.1);
+            border-top: 3px solid #00ff88;
+            border-right: 3px solid #00b4d8;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            0% {
+                transform: rotate(0deg);
+            }
+
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .loading-text {
+            color: #00ff88;
+            font-size: 1rem;
+            font-weight: 600;
+            letter-spacing: 2px;
+            margin-top: 20px;
+        }
+
+        .loading-progress {
+            width: 200px;
+            height: 3px;
+            background: rgba(0, 255, 136, 0.2);
+            border-radius: 3px;
+            margin: 20px auto 0;
+            overflow: hidden;
+        }
+
+        .progress-fill {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #00ff88, #00b4d8);
+            animation: progressFill 2s ease-out forwards;
+        }
+
+        @keyframes progressFill {
+            0% {
+                width: 0%;
+            }
+
+            100% {
+                width: 100%;
+            }
+        }
+
+        /* GPS Control Panel */
+        .gps-panel {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(11, 17, 32, 0.95);
+            backdrop-filter: blur(12px);
+            border-radius: 20px;
+            padding: 15px;
+            z-index: 300;
+            border: 1px solid rgba(0, 255, 136, 0.3);
+            min-width: 240px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+        }
+
+        .gps-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 12px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(0, 255, 136, 0.2);
+        }
+
+        .gps-header i {
+            font-size: 1.2rem;
+            color: #00ff88;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+
+            0%,
+            100% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.5;
+            }
+        }
+
+        .gps-stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+
+        .gps-stat {
+            text-align: center;
+        }
+
+        .gps-stat .value {
+            font-size: 1.3rem;
+            font-weight: bold;
+            color: #00ff88;
+        }
+
+        .gps-stat .label {
+            font-size: 0.7rem;
+            opacity: 0.7;
+        }
+
+        .gps-buttons {
+            display: flex;
+            gap: 8px;
+        }
+
+        .gps-btn {
+            flex: 1;
+            padding: 8px;
+            border-radius: 12px;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            font-size: 0.75rem;
+            transition: all 0.2s ease;
+        }
+
+        .gps-btn.start {
+            background: linear-gradient(135deg, #00ff88, #00b4d8);
+            color: #0B1120;
+        }
+
+        .gps-btn.stop {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            color: white;
+        }
+
+        .gps-btn.reset {
+            background: rgba(30, 40, 60, 0.8);
+            border: 1px solid rgba(0, 255, 136, 0.3);
+            color: white;
+        }
+
+        .gps-btn:hover {
+            transform: translateY(-2px);
+        }
+
+        .gps-status {
+            font-size: 0.7rem;
+            text-align: center;
+            margin-top: 10px;
+            padding-top: 8px;
+            border-top: 1px solid rgba(0, 255, 136, 0.2);
+        }
+
+        .gps-status.active {
+            color: #00ff88;
+        }
+
+        .gps-status.inactive {
+            color: #e74c3c;
+        }
+
+        .gps-status.finish {
+            color: #f39c12;
+        }
+
+        /* Auto Stop Info */
+        .auto-stop-info {
+            background: rgba(243, 156, 18, 0.2);
+            border-radius: 10px;
+            padding: 8px;
+            margin-top: 10px;
+            font-size: 0.7rem;
+            text-align: center;
+            border: 1px solid rgba(243, 156, 18, 0.5);
+        }
+
+        .auto-stop-info .distance-left {
+            color: #f39c12;
+            font-weight: bold;
+        }
+
+        /* Fullscreen Map Layout */
+        .app-container {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+            background: #1a2a3a;
+        }
+
+        /* Layer control custom */
+        .layer-control-btn {
+            position: fixed;
+            bottom: 80px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.75);
+            backdrop-filter: blur(10px);
+            padding: 8px 15px;
+            border-radius: 40px;
+            z-index: 200;
+            font-size: 12px;
+            font-weight: 500;
+            display: flex;
+            gap: 12px;
+            border: 1px solid rgba(0, 255, 136, 0.4);
+            pointer-events: auto;
+            cursor: pointer;
+        }
+
+        /* Hamburger Menu */
+        .menu-btn {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: 50px;
+            height: 50px;
+            background: rgba(11, 17, 32, 0.85);
+            backdrop-filter: blur(12px);
+            border-radius: 30px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            z-index: 1000;
+            border: 1px solid rgba(0, 255, 136, 0.3);
+            transition: all 0.3s ease;
+        }
+
+        .menu-btn span {
+            display: block;
+            width: 26px;
+            height: 2.5px;
+            background: #00ff88;
+            border-radius: 3px;
+            transition: all 0.3s ease;
+        }
+
+        /* Sidebar */
+        .sidebar {
+            position: fixed;
+            top: 0;
+            right: -380px;
+            width: 340px;
+            height: 100vh;
+            background: rgba(15, 23, 42, 0.96);
+            backdrop-filter: blur(20px);
+            z-index: 1001;
+            transition: right 0.35s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+            border-left: 1px solid rgba(0, 255, 136, 0.3);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+            box-shadow: -5px 0 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .sidebar.open {
+            right: 0;
+        }
+
+        .sidebar-header {
+            padding: 25px 20px;
+            border-bottom: 1px solid rgba(0, 255, 136, 0.2);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .sidebar-header h2 {
+            font-size: 1.5rem;
+            background: linear-gradient(135deg, #00ff88, #00b4d8);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .close-sidebar {
+            background: rgba(255, 255, 255, 0.1);
+            width: 35px;
+            height: 35px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .close-sidebar:hover {
+            background: #e74c3c;
+        }
+
+        .user-info-side {
+            background: rgba(0, 255, 136, 0.1);
+            margin: 15px 20px;
+            padding: 12px;
+            border-radius: 20px;
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            border: 1px solid rgba(0, 255, 136, 0.3);
+        }
+
+        .stats-card {
+            background: rgba(11, 17, 32, 0.6);
+            margin: 10px 20px;
+            padding: 16px;
+            border-radius: 24px;
+            border: 1px solid rgba(0, 255, 136, 0.2);
+        }
+
+        .distance-big {
+            font-size: 2.8rem;
+            font-weight: 800;
+            background: linear-gradient(135deg, #00ff88, #00b4d8);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .stats-mini {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin: 15px 20px;
+        }
+
+        .stat-mini-card {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 20px;
+            padding: 12px;
+            text-align: center;
+        }
+
+        .pace-control {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            justify-content: space-between;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 12px;
+            border-radius: 40px;
+            margin: 10px 20px;
+        }
+
+        .pace-control input {
+            background: #0B1120;
+            border: 1px solid #00ff88;
+            border-radius: 30px;
+            padding: 8px 12px;
+            width: 80px;
+            color: white;
+            text-align: center;
+        }
+
+        .coord-list-side {
+            background: rgba(11, 17, 32, 0.6);
+            margin: 15px 20px;
+            border-radius: 20px;
+            padding: 12px;
+            max-height: 240px;
+            overflow-y: auto;
+        }
+
+        .coord-row-side {
+            background: rgba(30, 40, 60, 0.6);
+            margin-bottom: 8px;
+            padding: 8px 12px;
+            border-radius: 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.75rem;
+            cursor: pointer;
+            border-left: 3px solid #00ff88;
+        }
+
+        .finish-marker {
+            border-left: 3px solid #f39c12 !important;
+            background: rgba(243, 156, 18, 0.2) !important;
+        }
+
+        .btn-group-side {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 10px 20px 20px;
+        }
+
+        button {
+            background: rgba(30, 40, 60, 0.8);
+            border: 1px solid rgba(0, 255, 136, 0.3);
+            padding: 10px 14px;
+            border-radius: 40px;
+            font-weight: 600;
+            font-size: 0.75rem;
+            cursor: pointer;
+            color: white;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s ease;
+        }
+
+        button.primary {
+            background: linear-gradient(135deg, #00ff88, #00b4d8);
+            color: #0B1120;
+            border: none;
+        }
+
+        button.danger {
+            background: linear-gradient(135deg, #e74c3c, #c0392b);
+            border: none;
+        }
+
+        button.warning {
+            background: linear-gradient(135deg, #f39c12, #e67e22);
+            border: none;
+        }
+
+        .toast-notification {
+            position: fixed;
+            bottom: 30px;
+            right: 20px;
+            background: #00ff88;
+            color: #0B1120;
+            padding: 10px 20px;
+            border-radius: 40px;
+            font-weight: bold;
+            z-index: 2000;
+            animation: slideInRight 0.3s ease;
+            font-size: 0.85rem;
+        }
+
+        @keyframes slideInRight {
+            from {
+                transform: translateX(100%);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .overlay-btn {
+            position: fixed;
+            bottom: 20px;
+            left: 20px;
+            background: rgba(0, 0, 0, 0.6);
+            backdrop-filter: blur(8px);
+            padding: 10px 18px;
+            border-radius: 40px;
+            font-size: 12px;
+            z-index: 100;
+            pointer-events: none;
+        }
+
+        /* Custom marker for current location */
+        .current-location-marker {
+            background: #00ff88;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            border: 3px solid white;
+            box-shadow: 0 0 10px rgba(0, 255, 136, 0.8);
+            animation: locationPulse 1.5s infinite;
+        }
+
+        @keyframes locationPulse {
+            0% {
+                transform: scale(1);
+                opacity: 1;
+            }
+
+            100% {
+                transform: scale(1.5);
+                opacity: 0;
+            }
+        }
+
+        /* Finish marker */
+        .finish-marker-icon {
+            background: #f39c12;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border: 2px solid white;
+            font-size: 14px;
+        }
+
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #1e293b;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #00ff88;
+            border-radius: 10px;
+        }
+
+        /* Auth Modal */
+        .auth-modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.85);
+            z-index: 2000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.4s ease;
+        }
+
+        .auth-modal.hidden {
+            display: none;
+        }
+
+        #three-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+        }
+
+        .auth-card {
+            position: relative;
+            z-index: 2;
+            background: linear-gradient(145deg, rgba(15, 23, 42, 0.9), rgba(11, 17, 32, 0.95));
+            backdrop-filter: blur(20px);
+            padding: 2rem;
+            border-radius: 2.5rem;
+            width: 90%;
+            max-width: 400px;
+            border: 1px solid rgba(0, 255, 136, 0.5);
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 20px rgba(0, 255, 136, 0.3);
+            animation: modalFloatIn 0.5s cubic-bezier(0.34, 1.2, 0.64, 1);
+        }
+
+        @keyframes modalFloatIn {
+            0% {
+                opacity: 0;
+                transform: scale(0.9) translateY(30px);
+            }
+
+            100% {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+
+        .auth-header {
+            text-align: center;
+            margin-bottom: 1.8rem;
+        }
+
+        .auth-header h2 {
+            font-size: 2rem;
+            background: linear-gradient(135deg, #00ff88, #00b4d8);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .input-field {
+            margin-bottom: 1.2rem;
+        }
+
+        .input-field input {
+            width: 100%;
+            padding: 14px 18px;
+            border-radius: 60px;
+            background: rgba(11, 17, 32, 0.8);
+            border: 1.5px solid rgba(0, 255, 136, 0.3);
+            color: white;
+            font-size: 0.95rem;
+            transition: all 0.3s ease;
+            font-family: 'Inter', sans-serif;
+        }
+
+        .input-field input:focus {
+            outline: none;
+            border-color: #00ff88;
+            box-shadow: 0 0 15px rgba(0, 255, 136, 0.3);
+        }
+
+        .auth-btn {
+            width: 100%;
+            background: linear-gradient(135deg, #00ff88, #00b4d8);
+            padding: 12px;
+            border-radius: 60px;
+            font-weight: 700;
+            font-size: 1rem;
+            border: none;
+            color: #0B1120;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 0.5rem;
+        }
+
+        .auth-switch {
+            text-align: center;
+            margin-top: 1.5rem;
+            font-size: 0.85rem;
+            color: #94a3b8;
+            cursor: pointer;
+        }
+
+        .auth-switch span {
+            color: #00ff88;
+            font-weight: 600;
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Splash Screen -->
+    <div class="splash-screen" id="splashScreen">
+        <div class="loading-container">
+            <div class="running-man">
+                <div class="runner-head"></div>
+                <div class="runner-body-part"></div>
+                <div class="runner-leg-left"></div>
+                <div class="runner-leg-right"></div>
+                <div class="runner-arm-left"></div>
+                <div class="runner-arm-right"></div>
+            </div>
+            <div class="loading-text"><i class="fas fa-running"></i> RUNVEKTOR</div>
+            <div class="loading-dots">
+                <div class="dot"></div>
+                <div class="dot"></div>
+                <div class="dot"></div>
+                <div class="dot"></div>
+                <div class="dot"></div>
+            </div>
+            <div class="spinner-ring">
+                <div class="ring"></div>
+            </div>
+            <div class="loading-progress">
+                <div class="progress-fill"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Auth Modal -->
+    <div id="authModal" class="auth-modal">
+        <canvas id="three-canvas"></canvas>
+        <div class="auth-card">
+            <div id="loginFormContainer">
+                <div class="auth-header">
+                    <h2><i class="fas fa-running"></i> RunVektor</h2>
+                    <p style="font-size: 0.8rem; opacity: 0.7;">GPS Auto-Stop Tracking</p>
+                </div>
+                <form id="loginForm">
+                    <div class="input-field"><input type="text" id="loginUsername" placeholder="Username"
+                            autocomplete="off"></div>
+                    <div class="input-field"><input type="password" id="loginPassword" placeholder="Password"></div>
+                    <button type="submit" class="auth-btn"><i class="fas fa-sign-in-alt"></i> Masuk</button>
+                </form>
+                <div class="auth-switch" id="goToRegister">Belum punya akun? <span>Daftar Sekarang</span> <i
+                        class="fas fa-arrow-right"></i></div>
+            </div>
+            <div id="registerFormContainer" style="display: none;">
+                <div class="auth-header">
+                    <h2><i class="fas fa-user-plus"></i> Daftar Akun</h2>
+                </div>
+                <form id="registerForm">
+                    <div class="input-field"><input type="text" id="regUsername" placeholder="Username"></div>
+                    <div class="input-field"><input type="password" id="regPassword"
+                            placeholder="Password (min. 4 karakter)"></div>
+                    <div class="input-field"><input type="password" id="regConfirmPassword"
+                            placeholder="Konfirmasi Password"></div>
+                    <button type="submit" class="auth-btn"><i class="fas fa-user-check"></i> Daftar</button>
+                </form>
+                <div class="auth-switch" id="goToLogin">Sudah punya akun? <span>Login disini</span> <i
+                        class="fas fa-arrow-left"></i></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main App -->
+    <div class="app-container" id="mainApp" style="display: none;">
+        <div id="map"></div>
+
+        <!-- GPS Tracking Panel -->
+        <div class="gps-panel">
+            <div class="gps-header">
+                <i class="fas fa-satellite-dish"></i>
+                <span style="font-weight: bold;">GPS Live Tracking</span>
+            </div>
+            <div class="gps-stats">
+                <div class="gps-stat">
+                    <div class="value" id="gpsDistance">0.00</div>
+                    <div class="label">km</div>
+                </div>
+                <div class="gps-stat">
+                    <div class="value" id="gpsSpeed">0.0</div>
+                    <div class="label">km/h</div>
+                </div>
+                <div class="gps-stat">
+                    <div class="value" id="gpsDuration">00:00</div>
+                    <div class="label">Durasi</div>
+                </div>
+                <div class="gps-stat">
+                    <div class="value" id="gpsPace">0:00</div>
+                    <div class="label">Pace (/km)</div>
+                </div>
+            </div>
+            <div class="auto-stop-info" id="autoStopInfo" style="display: none;">
+                <i class="fas fa-flag-checkered"></i> Jarak ke Finish:
+                <span class="distance-left" id="distanceToFinish">0</span> meter
+            </div>
+            <div class="gps-buttons">
+                <button class="gps-btn start" id="startGpsBtn"><i class="fas fa-play"></i> Start</button>
+                <button class="gps-btn stop" id="stopGpsBtn" disabled><i class="fas fa-stop"></i> Stop</button>
+                <button class="gps-btn reset" id="resetGpsBtn"><i class="fas fa-redo-alt"></i> Reset</button>
+            </div>
+            <div class="gps-status inactive" id="gpsStatus">
+                <i class="fas fa-circle"></i> GPS Tidak Aktif
+            </div>
+        </div>
+
+        <!-- Layer Control -->
+        <div class="layer-control-btn" id="layerControl">
+            <i class="fas fa-layer-group"></i>
+            <span id="currentLayerLabel">Satellite + Labels</span>
+        </div>
+
+        <!-- Hamburger Menu -->
+        <div class="menu-btn" id="menuBtn">
+            <span></span><span></span><span></span>
+        </div>
+
+        <!-- Sidebar -->
+        <div class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <h2><i class="fas fa-route"></i> RunVektor</h2>
+                <div class="close-sidebar" id="closeSidebar"><i class="fas fa-times"></i></div>
+            </div>
+            <div class="user-info-side">
+                <i class="fas fa-user-circle" style="font-size: 2rem; color:#00ff88;"></i>
+                <div><span id="sideUserName" style="font-weight:bold;">User</span><br><span style="font-size: 11px;">GPS
+                        Auto-Stop</span></div>
+                <button id="logoutBtnSide"
+                    style="margin-left: auto; background:#e74c3c; padding: 5px 12px;">Keluar</button>
+            </div>
+
+            <div class="stats-card">
+                <div style="font-size:12px; opacity:0.7;">TOTAL JARAK (Manual)</div>
+                <div class="distance-big" id="sideTotalDist">0.00 <span style="font-size:1rem;">km</span></div>
+                <div style="font-size:10px; margin-top:5px; color:#f39c12;" id="finishPointInfo">
+                    <i class="fas fa-flag-checkered"></i> Belum ada titik finish
+                </div>
+            </div>
+
+            <div class="stats-mini">
+                <div class="stat-mini-card"><i class="fas fa-map-marker-alt"></i>
+                    <div id="sidePointCount">0</div>
+                    <div>Waypoints</div>
+                </div>
+                <div class="stat-mini-card"><i class="fas fa-tachometer-alt"></i>
+                    <div id="sideAvgPace">0:00</div>
+                    <div>Avg Pace</div>
+                </div>
+            </div>
+
+            <div class="pace-control">
+                <span><i class="fas fa-stopwatch"></i> Pace:</span>
+                <input type="number" id="sidePaceMin" value="6" step="0.5" min="3" max="15">
+                <span>min/km</span>
+            </div>
+
+            <div class="coord-list-side">
+                <h4 style="margin-bottom:8px;"><i class="fas fa-list-ul"></i> Daftar Titik (klik hapus)</h4>
+                <div id="sideCoordList" class="coord-items" style="max-height:200px; overflow-y:auto;"></div>
+            </div>
+
+            <div class="btn-group-side">
+                <button id="sideUndoBtn" disabled><i class="fas fa-undo-alt"></i> Undo</button>
+                <button id="sideClearBtn" class="danger"><i class="fas fa-trash"></i> Hapus</button>
+                <button id="sideSaveBtn" class="primary"><i class="fas fa-save"></i> Simpan</button>
+            </div>
+            <div class="btn-group-side">
+                <button id="sideLoadBtn"><i class="fas fa-folder-open"></i> Load</button>
+                <button id="sideExportBtn"><i class="fas fa-download"></i> Download</button>
+                <button id="sideCopyBtn"><i class="fas fa-copy"></i> Salin</button>
+            </div>
+            <div class="btn-group-side">
+                <button id="sideExampleBtn" class="primary"><i class="fas fa-tree"></i> Contoh Jalur</button>
+                <button id="sideSetFinishBtn" class="warning"><i class="fas fa-flag-checkered"></i> Set Finish</button>
+            </div>
+            <div style="font-size:10px; text-align:center; margin:15px; opacity:0.5;">
+                💡 1. Buat jalur dengan klik peta<br>
+                2. Klik "Set Finish" pada titik terakhir<br>
+                3. Start GPS, akan berhenti otomatis saat finish!
+            </div>
+        </div>
+        <div class="overlay-btn"><i class="fas fa-vector-square"></i> Smart Tracking | Auto-Stop GPS</div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        function init3DBackground() {
+            const canvas = document.getElementById('three-canvas');
+            if (!canvas) return;
+
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x050b14);
+            scene.fog = new THREE.FogExp2(0x050b14, 0.008);
+
+            const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(5, 4, 8);
+            camera.lookAt(0, 0, 0);
+
+            const renderer = new THREE.WebGLRenderer({ canvas, alpha: false });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(window.devicePixelRatio);
+
+            const ambientLight = new THREE.AmbientLight(0x404060);
+            scene.add(ambientLight);
+            const dirLight = new THREE.DirectionalLight(0xffffff, 1);
+            dirLight.position.set(2, 5, 3);
+            scene.add(dirLight);
+
+            const gridHelper = new THREE.GridHelper(20, 20, 0x00ff88, 0x336633);
+            gridHelper.position.y = -1.5;
+            gridHelper.material.transparent = true;
+            gridHelper.material.opacity = 0.3;
+            scene.add(gridHelper);
+
+            const particleCount = 800;
+            const particlesGeometry = new THREE.BufferGeometry();
+            const particlePositions = new Float32Array(particleCount * 3);
+            for (let i = 0; i < particleCount; i++) {
+                particlePositions[i * 3] = (Math.random() - 0.5) * 30;
+                particlePositions[i * 3 + 1] = (Math.random() - 0.5) * 8;
+                particlePositions[i * 3 + 2] = (Math.random() - 0.5) * 20 - 5;
+            }
+            particlesGeometry.setAttribute('position', new THREE.BufferAttribute(particlePositions, 3));
+            const particlesMaterial = new THREE.PointsMaterial({ color: 0x00ff88, size: 0.05, transparent: true, opacity: 0.6 });
+            const particles = new THREE.Points(particlesGeometry, particlesMaterial);
+            scene.add(particles);
+
+            const ringGeometry = new THREE.TorusGeometry(1.2, 0.05, 64, 200);
+            const ringMaterial = new THREE.MeshStandardMaterial({ color: 0x00ff88, emissive: 0x006633, emissiveIntensity: 0.5 });
+            const ring1 = new THREE.Mesh(ringGeometry, ringMaterial);
+            ring1.position.y = 0.5;
+            scene.add(ring1);
+
+            const coreGlow = new THREE.Mesh(
+                new THREE.SphereGeometry(0.35, 32, 32),
+                new THREE.MeshStandardMaterial({ color: 0x00ff88, emissive: 0x00ff88, emissiveIntensity: 0.8 })
+            );
+            coreGlow.position.y = 0;
+            scene.add(coreGlow);
+
+            let time = 0;
+            function animate() {
+                requestAnimationFrame(animate);
+                time += 0.012;
+
+                ring1.rotation.x = time * 0.5;
+                ring1.rotation.z = time * 0.3;
+                coreGlow.scale.setScalar(1 + Math.sin(time * 5) * 0.05);
+                particles.rotation.y = time * 0.05;
+
+                camera.position.x = 5 + Math.sin(time * 0.2) * 0.3;
+                camera.position.y = 4 + Math.cos(time * 0.3) * 0.2;
+                camera.lookAt(0, 0.5, 0);
+
+                renderer.render(scene, camera);
+            }
+
+            animate();
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        init3DBackground();
+    </script>
+
+    <script>
+        // Splash screen
+        setTimeout(() => {
+            const splash = document.getElementById('splashScreen');
+            splash.classList.add('fade-out');
+            setTimeout(() => splash.style.display = 'none', 800);
+        }, 2000);
+
+        // ==================== GPS TRACKING WITH AUTO STOP ====================
+        let watchId = null;
+        let gpsActive = false;
+        let gpsRoutePoints = [];
+        let gpsPolyline = null;
+        let currentLocationMarker = null;
+        let startTime = null;
+        let timerInterval = null;
+        let totalDistance = 0;
+        let lastPosition = null;
+        let finishPoint = null;
+        let finishMarker = null;
+        let autoStopEnabled = true;
+        let autoStopRadius = 50; // meter
+
+        // DOM Elements
+        const gpsDistanceEl = document.getElementById('gpsDistance');
+        const gpsSpeedEl = document.getElementById('gpsSpeed');
+        const gpsDurationEl = document.getElementById('gpsDuration');
+        const gpsPaceEl = document.getElementById('gpsPace');
+        const startBtn = document.getElementById('startGpsBtn');
+        const stopBtn = document.getElementById('stopGpsBtn');
+        const resetBtn = document.getElementById('resetGpsBtn');
+        const gpsStatusEl = document.getElementById('gpsStatus');
+        const autoStopInfo = document.getElementById('autoStopInfo');
+        const distanceToFinishEl = document.getElementById('distanceToFinish');
+        const finishPointInfo = document.getElementById('finishPointInfo');
+
+        // Format duration
+        function formatDuration(seconds) {
+            const hrs = Math.floor(seconds / 3600);
+            const mins = Math.floor((seconds % 3600) / 60);
+            const secs = Math.floor(seconds % 60);
+            if (hrs > 0) {
+                return `${hrs}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+            }
+            return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // Calculate pace (min/km)
+        function calculatePace(distanceKm, durationSec) {
+            if (distanceKm === 0) return "0:00";
+            const paceSec = durationSec / distanceKm;
+            const paceMin = Math.floor(paceSec / 60);
+            const paceRemSec = Math.floor(paceSec % 60);
+            return `${paceMin}:${paceRemSec.toString().padStart(2, '0')}`;
+        }
+
+        // Haversine distance in meters
+        function calculateDistanceMeters(lat1, lon1, lat2, lon2) {
+            const R = 6371000;
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLon = (lon2 - lon1) * Math.PI / 180;
+            const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
+            return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        }
+
+        function calculateDistanceKm(lat1, lon1, lat2, lon2) {
+            return calculateDistanceMeters(lat1, lon1, lat2, lon2) / 1000;
+        }
+
+        // Update GPS display
+        function updateGpsDisplay() {
+            gpsDistanceEl.textContent = totalDistance.toFixed(2);
+
+            if (startTime) {
+                const duration = (Date.now() - startTime) / 1000;
+                gpsDurationEl.textContent = formatDuration(duration);
+                const pace = calculatePace(totalDistance, duration);
+                gpsPaceEl.textContent = pace;
+            }
+        }
+
+        // Check if reached finish point
+        function checkFinishPoint(lat, lng) {
+            if (!autoStopEnabled || !gpsActive || !finishPoint) return false;
+
+            const distanceToFinish = calculateDistanceMeters(lat, lng, finishPoint.lat, finishPoint.lng);
+            distanceToFinishEl.textContent = Math.round(distanceToFinish);
+
+            if (distanceToFinish <= autoStopRadius) {
+                // Auto stop reached!
+                showToast(`🎉 SELAMAT! Anda telah mencapai titik finish! Jarak tersisa: ${Math.round(distanceToFinish)} meter`, false);
+                stopGpsTracking(true);
+                return true;
+            }
+            return false;
+        }
+
+        // Start timer
+        function startTimer() {
+            if (timerInterval) clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                if (gpsActive && startTime) {
+                    updateGpsDisplay();
+                }
+            }, 1000);
+        }
+
+        // GPS position handler
+        function handlePosition(position) {
+            const { latitude, longitude, speed } = position.coords;
+
+            // Calculate speed in km/h
+            const speedKmh = speed ? speed * 3.6 : 0;
+            gpsSpeedEl.textContent = speedKmh.toFixed(1);
+
+            // Check if reached finish point (AUTO STOP)
+            const finished = checkFinishPoint(latitude, longitude);
+            if (finished) return;
+
+            // Add point to route
+            const newPoint = { lat: latitude, lng: longitude };
+            gpsRoutePoints.push(newPoint);
+
+            // Calculate distance from last position
+            if (lastPosition) {
+                const segmentDistance = calculateDistanceKm(
+                    lastPosition.lat, lastPosition.lng,
+                    latitude, longitude
+                );
+                totalDistance += segmentDistance;
+                updateGpsDisplay();
+            }
+            lastPosition = newPoint;
+
+            // Update map polyline
+            if (map) {
+                if (gpsPolyline) map.removeLayer(gpsPolyline);
+                if (gpsRoutePoints.length >= 2) {
+                    const latlngs = gpsRoutePoints.map(p => [p.lat, p.lng]);
+                    gpsPolyline = L.polyline(latlngs, { color: '#ff3366', weight: 4, opacity: 0.9 }).addTo(map);
+                }
+
+                // Update current location marker
+                if (currentLocationMarker) map.removeLayer(currentLocationMarker);
+                currentLocationMarker = L.marker([latitude, longitude], {
+                    icon: L.divIcon({
+                        className: 'current-location-marker',
+                        html: '<div class="current-location-marker"></div>',
+                        iconSize: [16, 16]
+                    })
+                }).addTo(map);
+
+                // Center map on current location (optional, comment to disable auto-center)
+                // map.setView([latitude, longitude], 17);
+            }
+        }
+
+        function handleError(error) {
+            console.error('GPS Error:', error);
+            let message = '';
+            switch (error.code) {
+                case error.PERMISSION_DENIED:
+                    message = 'Izin lokasi ditolak';
+                    break;
+                case error.POSITION_UNAVAILABLE:
+                    message = 'Lokasi tidak tersedia';
+                    break;
+                case error.TIMEOUT:
+                    message = 'Timeout mendapatkan lokasi';
+                    break;
+            }
+            showToast(`GPS Error: ${message}`, true);
+            stopGpsTracking();
+        }
+
+        function startGpsTracking() {
+            if (!navigator.geolocation) {
+                showToast('Browser tidak support GPS', true);
+                return;
+            }
+
+            if (waypoints.length === 0 && !finishPoint) {
+                showToast('Buat jalur terlebih dahulu dan set titik finish!', true);
+                return;
+            }
+
+            gpsActive = true;
+            gpsRoutePoints = [];
+            totalDistance = 0;
+            lastPosition = null;
+            startTime = Date.now();
+
+            if (gpsPolyline && map) map.removeLayer(gpsPolyline);
+            if (currentLocationMarker && map) map.removeLayer(currentLocationMarker);
+
+            watchId = navigator.geolocation.watchPosition(handlePosition, handleError, {
+                enableHighAccuracy: true,
+                maximumAge: 0,
+                timeout: 10000
+            });
+
+            startTimer();
+
+            startBtn.disabled = true;
+            stopBtn.disabled = false;
+            gpsStatusEl.className = 'gps-status active';
+            gpsStatusEl.innerHTML = '<i class="fas fa-circle"></i> GPS Aktif - Auto-Stop ON';
+
+            if (finishPoint && autoStopEnabled) {
+                autoStopInfo.style.display = 'block';
+            }
+
+            showToast('GPS Tracking dimulai! Akan berhenti otomatis saat finish 🏁');
+        }
+
+        function stopGpsTracking(isAutoStop = false) {
+            if (watchId) {
+                navigator.geolocation.clearWatch(watchId);
+                watchId = null;
+            }
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+
+            gpsActive = false;
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+
+            if (isAutoStop) {
+                gpsStatusEl.className = 'gps-status finish';
+                gpsStatusEl.innerHTML = '<i class="fas fa-flag-checkered"></i> FINISH! Lari selesai 🎉';
+                autoStopInfo.style.display = 'none';
+
+                // Show summary
+                const duration = (Date.now() - startTime) / 1000;
+                showToast(`🏆 Selesai! Jarak: ${totalDistance.toFixed(2)}km, Waktu: ${formatDuration(duration)}`, false);
+
+                // Play finish sound effect (optional - using beep)
+                try {
+                    const audio = new Audio('data:audio/wav;base64,U3RlYWx0aCBTb3VuZA==');
+                    // Just a silent beep effect
+                } catch (e) { }
+            } else {
+                gpsStatusEl.className = 'gps-status inactive';
+                gpsStatusEl.innerHTML = '<i class="fas fa-circle"></i> GPS Berhenti';
+                autoStopInfo.style.display = 'none';
+            }
+
+            if (gpsRoutePoints.length > 0 && !isAutoStop) {
+                if (confirm('Simpan jalur GPS ke waypoints?')) {
+                    waypoints = [...gpsRoutePoints];
+                    updateMapPath();
+                    updateSidebarUI();
+                    saveTrack(true);
+                }
+            } else if (isAutoStop && gpsRoutePoints.length > 0) {
+                // Auto save when finish
+                waypoints = [...gpsRoutePoints];
+                updateMapPath();
+                updateSidebarUI();
+                saveTrack(true);
+                showToast('✅ Jalur lari telah tersimpan secara otomatis!', false);
+            }
+
+            if (isAutoStop) {
+                startBtn.disabled = false;
+            }
+        }
+
+        function resetGpsTracking() {
+            stopGpsTracking();
+            gpsRoutePoints = [];
+            totalDistance = 0;
+            lastPosition = null;
+            startTime = null;
+
+            if (gpsPolyline && map) map.removeLayer(gpsPolyline);
+            if (currentLocationMarker && map) map.removeLayer(currentLocationMarker);
+
+            gpsDistanceEl.textContent = '0.00';
+            gpsSpeedEl.textContent = '0.0';
+            gpsDurationEl.textContent = '00:00';
+            gpsPaceEl.textContent = '0:00';
+
+            showToast('GPS data direset');
+        }
+
+        // ==================== MANUAL TRACKING ====================
+        let map = null, waypoints = [], polylineLayer = null, markersLayer = null;
+        let currentUser = null;
+        let autoSaveInterval = null;
+        let hasUnsavedChanges = false;
+        let currentTileLayer = null;
+
+        let usersDB = {};
+
+        function loadUsersFromStorage() {
+            const stored = localStorage.getItem('runvektor_users');
+            if (stored) usersDB = JSON.parse(stored);
+            else { usersDB = { 'runner': btoa('jogging123') }; localStorage.setItem('runvektor_users', JSON.stringify(usersDB)); }
+        }
+
+        function saveUsersToStorage() { localStorage.setItem('runvektor_users', JSON.stringify(usersDB)); }
+
+        function registerUser(username, password, confirmPass) {
+            if (!username || username.trim() === '') { showToast('Username tidak boleh kosong', true); return false; }
+            if (password.length < 4) { showToast('Password minimal 4 karakter', true); return false; }
+            if (password !== confirmPass) { showToast('Konfirmasi password tidak cocok', true); return false; }
+            if (usersDB[username]) { showToast('Username sudah terdaftar!', true); return false; }
+            usersDB[username] = btoa(password);
+            saveUsersToStorage();
+            showToast('Akun berhasil dibuat! Silakan login 🎉');
+            return true;
+        }
+
+        function loginUser(username, password) {
+            if (usersDB[username] && usersDB[username] === btoa(password)) {
+                currentUser = username;
+                localStorage.setItem('jogging_user', username);
+                document.getElementById('sideUserName').innerText = username;
+                document.getElementById('authModal').classList.add('hidden');
+                document.getElementById('mainApp').style.display = 'block';
+                if (!map) initMapSystem(); else map.invalidateSize();
+                loadTrack();
+                if (autoSaveInterval) clearInterval(autoSaveInterval);
+                autoSaveInterval = setInterval(() => { if (hasUnsavedChanges && currentUser && waypoints.length) saveTrack(false); }, 5000);
+                showToast(`Selamat datang, ${username}! 🏃‍♂️`);
+                return true;
+            } else { showToast('Username atau password salah!', true); return false; }
+        }
+
+        function logout() {
+            stopGpsTracking();
+            if (autoSaveInterval) clearInterval(autoSaveInterval);
+            currentUser = null;
+            localStorage.removeItem('jogging_user');
+            waypoints = [];
+            finishPoint = null;
+            if (finishMarker && map) map.removeLayer(finishMarker);
+            if (map && polylineLayer) map.removeLayer(polylineLayer);
+            if (markersLayer) markersLayer.clearLayers();
+            document.getElementById('mainApp').style.display = 'none';
+            document.getElementById('authModal').classList.remove('hidden');
+            document.getElementById('loginFormContainer').style.display = 'block';
+            document.getElementById('registerFormContainer').style.display = 'none';
+            showToast('Berhasil logout');
+        }
+
+        function initTileLayers() {
+            const hybridLayer = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
+                attribution: '&copy; Google Maps',
+                maxZoom: 20
+            });
+            const streetsLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; OSM & CartoDB',
+                maxZoom: 19
+            });
+            return { hybridLayer, streetsLayer };
+        }
+
+        function switchToLayer(layerName) {
+            if (!map) return;
+            const { hybridLayer, streetsLayer } = initTileLayers();
+            if (currentTileLayer) map.removeLayer(currentTileLayer);
+            if (layerName === 'satellite') {
+                currentTileLayer = hybridLayer;
+                document.getElementById('currentLayerLabel').innerText = 'Satellite + Labels';
+            } else {
+                currentTileLayer = streetsLayer;
+                document.getElementById('currentLayerLabel').innerText = 'Street Map';
+            }
+            currentTileLayer.addTo(map);
+        }
+
+        function totalDistanceManual() {
+            if (waypoints.length < 2) return 0;
+            let sum = 0;
+            for (let i = 0; i < waypoints.length - 1; i++) {
+                sum += calculateDistanceKm(waypoints[i].lat, waypoints[i].lng, waypoints[i + 1].lat, waypoints[i + 1].lng);
+            }
+            return sum;
+        }
+
+        function updateSidebarUI() {
+            const dist = totalDistanceManual();
+            document.getElementById('sideTotalDist').innerHTML = dist.toFixed(3) + ' <span style="font-size:1rem;">km</span>';
+            document.getElementById('sidePointCount').innerText = waypoints.length;
+            const paceVal = parseFloat(document.getElementById('sidePaceMin').value);
+            document.getElementById('sideAvgPace').innerText = `${Math.floor(paceVal)}:${Math.round((paceVal % 1) * 60).toString().padStart(2, '0')}`;
+            document.getElementById('sideUndoBtn').disabled = waypoints.length === 0;
+            hasUnsavedChanges = true;
+
+            const container = document.getElementById('sideCoordList');
+            if (waypoints.length === 0) {
+                container.innerHTML = '<div style="opacity:0.5; text-align:center; padding:15px;">Klik peta untuk tambah titik</div>';
+                return;
+            }
+            let html = '';
+            const finishIndex = finishPoint ? waypoints.findIndex(p => p.lat === finishPoint.lat && p.lng === finishPoint.lng) : -1;
+            waypoints.forEach((pt, idx) => {
+                const isFinish = idx === finishIndex;
+                html += `<div class="coord-row-side ${isFinish ? 'finish-marker' : ''}" data-index="${idx}">
+                            <span>#${idx + 1} ${isFinish ? '🏁' : ''}</span>
+                            <span>${pt.lat.toFixed(4)}°, ${pt.lng.toFixed(4)}°</span>
+                            <i class="fas fa-trash-alt" style="color:#e74c3c;"></i>
+                        </div>`;
+            });
+            container.innerHTML = html;
+
+            if (finishPoint) {
+                finishPointInfo.innerHTML = `<i class="fas fa-flag-checkered"></i> Finish ditetapkan di titik #${finishIndex + 1}`;
+            } else {
+                finishPointInfo.innerHTML = `<i class="fas fa-flag-checkered"></i> Belum ada titik finish (klik Set Finish)`;
+            }
+        }
+
+        function updateMapPath() {
+            if (!map) return;
+            if (polylineLayer) map.removeLayer(polylineLayer);
+            if (waypoints.length >= 2) {
+                const latlngs = waypoints.map(p => [p.lat, p.lng]);
+                polylineLayer = L.polyline(latlngs, { color: '#00ff88', weight: 5, opacity: 0.9 }).addTo(map);
+            }
+            if (markersLayer) markersLayer.clearLayers();
+            waypoints.forEach((p, idx) => {
+                const isFinish = finishPoint && p.lat === finishPoint.lat && p.lng === finishPoint.lng;
+                const markerHtml = isFinish ?
+                    '<div style="background:#f39c12; width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid white;"><i class="fas fa-flag-checkered" style="font-size:14px;"></i></div>' :
+                    `<div style="background:linear-gradient(135deg,#00ff88,#00b4d8); width:28px; height:28px; border-radius:50%; display:flex; align-items:center; justify-content:center; border:2px solid white; font-weight:bold; font-size:12px;">${idx + 1}</div>`;
+                L.marker([p.lat, p.lng], {
+                    icon: L.divIcon({
+                        className: 'custom-marker',
+                        html: markerHtml,
+                        iconSize: [28, 28]
+                    })
+                }).addTo(markersLayer);
+            });
+
+            // Update finish marker on map
+            if (finishMarker && map) map.removeLayer(finishMarker);
+            if (finishPoint) {
+                finishMarker = L.marker([finishPoint.lat, finishPoint.lng], {
+                    icon: L.divIcon({
+                        className: 'finish-marker-icon',
+                        html: '<div class="finish-marker-icon"><i class="fas fa-flag-checkered"></i></div>',
+                        iconSize: [30, 30]
+                    })
+                }).addTo(map);
+            }
+        }
+
+        function addPoint(latlng) {
+            waypoints.push({ lat: latlng.lat, lng: latlng.lng });
+            updateMapPath();
+            updateSidebarUI();
+            showToast(`Titik #${waypoints.length} ditambahkan`);
+        }
+
+        function deletePoint(idx) {
+            const isFinishPoint = finishPoint && waypoints[idx] &&
+                waypoints[idx].lat === finishPoint.lat &&
+                waypoints[idx].lng === finishPoint.lng;
+            if (isFinishPoint) {
+                finishPoint = null;
+                if (finishMarker && map) map.removeLayer(finishMarker);
+                showToast('Titik finish dihapus', false);
+            }
+            waypoints.splice(idx, 1);
+            updateMapPath();
+            updateSidebarUI();
+            showToast('Titik dihapus');
+        }
+
+        function setFinishPoint() {
+            if (waypoints.length === 0) {
+                showToast('Buat jalur terlebih dahulu!', true);
+                return;
+            }
+            finishPoint = { ...waypoints[waypoints.length - 1] };
+            updateMapPath();
+            updateSidebarUI();
+            showToast(`🎯 Titik finish ditetapkan di titik #${waypoints.length}`, false);
+
+            // Calculate distance from start to finish
+            if (waypoints.length >= 2) {
+                const totalDist = totalDistanceManual();
+                showToast(`Total jarak jalur: ${totalDist.toFixed(2)} km. GPS akan berhenti otomatis saat finish! 🏁`, false);
+            }
+        }
+
+        function undoLast() { if (waypoints.length) { waypoints.pop(); updateMapPath(); updateSidebarUI(); showToast('Undo berhasil'); } }
+        function clearAll() { if (waypoints.length && confirm('Hapus semua titik?')) { waypoints = []; finishPoint = null; if (finishMarker && map) map.removeLayer(finishMarker); updateMapPath(); updateSidebarUI(); showToast('Semua titik dihapus'); } }
+        function saveTrack(notify = true) { if (currentUser) { localStorage.setItem(`jogging_track_${currentUser}`, JSON.stringify({ user: currentUser, waypoints, finishPoint })); hasUnsavedChanges = false; if (notify) showToast('Track tersimpan'); } }
+        function loadTrack() { if (currentUser) { const saved = localStorage.getItem(`jogging_track_${currentUser}`); if (saved) { const data = JSON.parse(saved); if (data.waypoints) { waypoints = data.waypoints; finishPoint = data.finishPoint || null; updateMapPath(); updateSidebarUI(); showToast('Track dimuat'); } } } }
+        function exportGeoJSON() { if (waypoints.length === 0) { showToast('Tidak ada titik', true); return; } const geojson = { type: "FeatureCollection", features: [{ type: "Feature", properties: { name: "Jalur Jogging", finishPoint: finishPoint }, geometry: { type: "LineString", coordinates: waypoints.map(p => [p.lng, p.lat]) } }] }; const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(geojson, null, 2)], { type: "application/json" })); a.download = `runvektor_${Date.now()}.geojson`; a.click(); showToast('Ekspor berhasil'); }
+        function copyCoords() { if (waypoints.length === 0) { showToast('Tidak ada koordinat', true); return; } let text = `🏃 Jalur Lari - ${currentUser}\n`; waypoints.forEach((p, i) => text += `${i + 1}. ${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}${finishPoint && i === waypoints.length - 1 ? ' 🏁 FINISH' : ''}\n`); navigator.clipboard.writeText(text); showToast('Koordinat tersalin'); }
+        function loadExample() { waypoints = [{ lat: -6.2183, lng: 106.8025 }, { lat: -6.2210, lng: 106.8050 }, { lat: -6.2232, lng: 106.8093 }, { lat: -6.2240, lng: 106.8136 }, { lat: -6.2225, lng: 106.8178 }, { lat: -6.2192, lng: 106.8200 }]; finishPoint = waypoints[waypoints.length - 1]; updateMapPath(); updateSidebarUI(); showToast('Contoh jalur dimuat dengan titik finish'); }
+
+        function initMapSystem() {
+            map = L.map('map').setView([-6.2088, 106.8456], 14);
+            const { hybridLayer } = initTileLayers();
+            currentTileLayer = hybridLayer;
+            currentTileLayer.addTo(map);
+            markersLayer = L.layerGroup().addTo(map);
+            map.on('click', (e) => addPoint(e.latlng));
+            setTimeout(() => map.invalidateSize(), 200);
+        }
+
+        function showToast(msg, isError = false) {
+            const toast = document.createElement('div');
+            toast.className = 'toast-notification';
+            toast.style.background = isError ? '#e74c3c' : '#00ff88';
+            toast.style.color = isError ? 'white' : '#0B1120';
+            toast.innerHTML = `<i class="fas ${isError ? 'fa-exclamation-triangle' : 'fa-check-circle'}"></i> ${msg}`;
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 3000);
+        }
+
+        function checkAutoLogin() {
+            loadUsersFromStorage();
+            const saved = localStorage.getItem('jogging_user');
+            if (saved && usersDB[saved]) {
+                currentUser = saved;
+                document.getElementById('sideUserName').innerText = saved;
+                document.getElementById('authModal').classList.add('hidden');
+                document.getElementById('mainApp').style.display = 'block';
+                initMapSystem();
+                loadTrack();
+            } else {
+                document.getElementById('authModal').classList.remove('hidden');
+                document.getElementById('mainApp').style.display = 'none';
+            }
+        }
+
+        // Event Listeners
+        document.getElementById('loginForm').addEventListener('submit', (e) => { e.preventDefault(); loginUser(document.getElementById('loginUsername').value, document.getElementById('loginPassword').value); });
+        document.getElementById('registerForm').addEventListener('submit', (e) => {
+            e.preventDefault();
+            if (registerUser(document.getElementById('regUsername').value, document.getElementById('regPassword').value, document.getElementById('regConfirmPassword').value)) {
+                document.getElementById('loginFormContainer').style.display = 'block';
+                document.getElementById('registerFormContainer').style.display = 'none';
+            }
+        });
+        document.getElementById('goToRegister').addEventListener('click', () => { document.getElementById('loginFormContainer').style.display = 'none'; document.getElementById('registerFormContainer').style.display = 'block'; });
+        document.getElementById('goToLogin').addEventListener('click', () => { document.getElementById('loginFormContainer').style.display = 'block'; document.getElementById('registerFormContainer').style.display = 'none'; });
+        document.getElementById('logoutBtnSide').addEventListener('click', logout);
+        document.getElementById('sideUndoBtn').addEventListener('click', undoLast);
+        document.getElementById('sideClearBtn').addEventListener('click', clearAll);
+        document.getElementById('sideSaveBtn').addEventListener('click', () => saveTrack(true));
+        document.getElementById('sideLoadBtn').addEventListener('click', loadTrack);
+        document.getElementById('sideExportBtn').addEventListener('click', exportGeoJSON);
+        document.getElementById('sideCopyBtn').addEventListener('click', copyCoords);
+        document.getElementById('sideExampleBtn').addEventListener('click', loadExample);
+        document.getElementById('sideSetFinishBtn').addEventListener('click', setFinishPoint);
+        document.getElementById('menuBtn').addEventListener('click', () => document.getElementById('sidebar').classList.add('open'));
+        document.getElementById('closeSidebar').addEventListener('click', () => document.getElementById('sidebar').classList.remove('open'));
+        document.getElementById('sideCoordList').addEventListener('click', (e) => { const row = e.target.closest('.coord-row-side'); if (row && row.dataset.index !== undefined) { if (confirm('Hapus titik ini?')) deletePoint(parseInt(row.dataset.index)); } });
+
+        // GPS Buttons
+        startBtn.addEventListener('click', startGpsTracking);
+        stopBtn.addEventListener('click', () => stopGpsTracking(false));
+        resetBtn.addEventListener('click', resetGpsTracking);
+
+        let layerSatellite = true;
+        document.getElementById('layerControl').addEventListener('click', () => {
+            if (layerSatellite) {
+                switchToLayer('streets');
+                layerSatellite = false;
+            } else {
+                switchToLayer('satellite');
+                layerSatellite = true;
+            }
+        });
+
+        window.addEventListener('resize', () => { if (map) setTimeout(() => map.invalidateSize(), 100); });
+
+        checkAutoLogin();
+    </script>
+</body>
+
+</html>
